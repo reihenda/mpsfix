@@ -129,8 +129,12 @@ class User extends Authenticatable
 
             $volumeFlowMeter = floatval($dataInput['volume_flow_meter'] ?? 0);
 
-            // Gunakan koreksi meter dari pricing history jika ada
-            $koreksiMeter = $this->getKoreksiMeterForDate($item->created_at);
+            // Koreksi meter diambil dari periode pembacaan (pembacaan_awal.waktu), sama seperti
+            // perhitungan bulanan/tahunan & pembelian. Sebelumnya memakai created_at (tanggal input),
+            // sehingga data yang diinput di bulan berbeda dari periode bacanya kena koreksi meter
+            // bulan yang salah dan Total Pemakaian tidak cocok dengan Total Pemakaian Tahunan.
+            $waktuAwal = $dataInput['pembacaan_awal']['waktu'] ?? null;
+            $koreksiMeter = $this->getKoreksiMeterForDate($waktuAwal ?: $item->created_at);
             $volumeSm3 = $volumeFlowMeter * $koreksiMeter;
 
             $totalVolumeSm3 += $volumeSm3;
