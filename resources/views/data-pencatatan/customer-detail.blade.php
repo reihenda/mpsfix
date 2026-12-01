@@ -2371,7 +2371,7 @@
 
 @section('css')
     <!-- Date Range Picker CSS -->
-    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
+    <link rel="stylesheet" type="text/css" href="{{ asset('vendor/daterangepicker/daterangepicker.css') }}" />
     <link rel="stylesheet" href="{{ asset('css/customer-detail.css') }}?v={{ time() }}">
     <style>
         /* Daterangepicker z-index untuk modal */
@@ -2568,8 +2568,8 @@
 
 @section('js')
     <!-- Moment.js and Date Range Picker JS -->
-    <script type="text/javascript" src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
-    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
+    <script type="text/javascript" src="{{ asset('vendor/moment/moment.min.js') }}"></script>
+    <script type="text/javascript" src="{{ asset('vendor/daterangepicker/daterangepicker.js') }}"></script>
     
     <script>
         // Function untuk navigasi ke bulan tertentu dan membuka modal pricing

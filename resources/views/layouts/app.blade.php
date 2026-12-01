@@ -58,21 +58,21 @@
     </style>
     <!-- Tambahkan plugin AdminLTE yang mungkin diperlukan -->
     <!-- Load Chart.js from CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <!-- defer: CDN lambat/terblokir di jaringan HP tidak boleh menahan render halaman (layar putih). Semua pemakaian Chart ada di $(document).ready. -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js" defer></script>
     <script src="{{ asset('vendor/sparklines/sparkline.js') }}"></script>
     <script src="{{ asset('vendor/jquery-knob/jquery.knob.min.js') }}"></script>
     <script src="{{ asset('vendor/moment/moment.min.js') }}"></script>
     <script src="{{ asset('vendor/daterangepicker/daterangepicker.js') }}"></script>
     <script src="{{ asset('vendor/tempusdominus-bootstrap-4/js/tempusdominus-bootstrap-4.min.js') }}"></script>
 
-    <!-- Moment.js dari CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/locale/id.min.js"></script>
+    <!-- Locale Indonesia moment (lokal, bukan CDN) -->
+    <script src="{{ asset('vendor/moment/locale/id.js') }}"></script>
 
     <!-- Vite assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
 
     <!-- Stylesheet per halaman -->
     @stack('styles')
