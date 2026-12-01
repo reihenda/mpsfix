@@ -509,6 +509,10 @@ Route::middleware(['auth', 'role:fob'])->group(function () {
 Route::middleware(['auth', 'role:operator'])->group(function () {
     Route::get('/operator/dashboard', [App\Http\Controllers\Operator\OperatorDashboardController::class, 'dashboard'])
         ->name('operator.dashboard');
+    Route::get('/operator/lembur', [App\Http\Controllers\Operator\OperatorLemburController::class, 'index'])
+        ->name('operator.lembur.index');
+    Route::get('/operator/lembur/foto/{bukti}', [App\Http\Controllers\Operator\OperatorLemburController::class, 'foto'])
+        ->name('operator.lembur.foto')->where('bukti', '[0-9]+');
     Route::get('/operator/trip', [App\Http\Controllers\Operator\OperatorTripController::class, 'index'])
         ->name('operator.trip.index');
     Route::post('/operator/trip/berangkat', [App\Http\Controllers\Operator\OperatorTripController::class, 'storeBerangkat'])
