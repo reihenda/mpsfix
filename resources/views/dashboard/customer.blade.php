@@ -129,9 +129,14 @@
                         </div>
                         @endif
                         <div class="row mt-3">
-                            <div class="col-12">
+                            <div class="col-md-6 mb-2 mb-md-0">
                                 <button class="btn btn-success btn-block" data-toggle="modal" data-target="#depositHistoryModal">
                                     <i class="fas fa-money-bill-alt mr-2"></i> Lihat History Deposit
+                                </button>
+                            </div>
+                            <div class="col-md-6">
+                                <button class="btn btn-info btn-block" data-toggle="modal" data-target="#pricingHistoryModal">
+                                    <i class="fas fa-history mr-2"></i> Lihat Riwayat Harga
                                 </button>
                             </div>
                         </div>
@@ -633,6 +638,9 @@
         </div>
     </div>
 
+    {{-- Riwayat Harga & Koreksi Meter --}}
+    @include('partials.pricing-history-modal', ['customer' => Auth::user(), 'isMmbtu' => $isMmbtu])
+
     {{-- Print Deposit History Filter Modal --}}
     <div class="modal fade" id="printDepositFilterModal" tabindex="-1" role="dialog"
         aria-labelledby="printDepositFilterModalLabel" aria-hidden="true">
@@ -750,6 +758,13 @@
                         "previous": "Sebelumnya"
                     }
                 }
+            });
+
+            // Riwayat harga: urutan terbaru dulu sudah diatur di server
+            $("#pricingHistoryTable").DataTable({
+                "responsive": true, "lengthChange": false, "autoWidth": false,
+                "ordering": false,
+                "language": {"emptyTable": "Tidak ada riwayat harga", "search": "Cari:"}
             });
 
             // Initialize tooltips
