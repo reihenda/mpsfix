@@ -561,7 +561,9 @@ class DataPencatatanController extends Controller
         });
 
 
-        // Get pricing info for selected month
+        // Get pricing info for selected month (harga bulanan). Jangan ditimpa di loop per data di bawah:
+        // dulu variabel ini ikut tertimpa pricing data terakhir bulan itu, jadi Informasi Periode
+        // menampilkan nilai periode khusus (mis. 1-2 Des) alih-alih harga bulanan.
         $pricingInfo = $customer->getPricingForYearMonth($yearMonth);
 
         // Calculate total volume SM3 for all time
@@ -575,10 +577,10 @@ class DataPencatatanController extends Controller
             // Ambil waktu untuk mendapatkan pricing yang tepat
             $waktuAwalYearMonth = Carbon::parse($dataInput['pembacaan_awal']['waktu'])->format('Y-m');
             $waktuAwal = Carbon::parse($dataInput['pembacaan_awal']['waktu']);
-            $pricingInfo = $customer->getPricingForYearMonth($waktuAwalYearMonth, $waktuAwal);
+            $itemPricing = $customer->getPricingForYearMonth($waktuAwalYearMonth, $waktuAwal);
 
             $volumeFlowMeter = floatval($dataInput['volume_flow_meter'] ?? 0);
-            $volumeSm3 = $volumeFlowMeter * floatval($pricingInfo['koreksi_meter'] ?? $customer->koreksi_meter);
+            $volumeSm3 = $volumeFlowMeter * floatval($itemPricing['koreksi_meter'] ?? $customer->koreksi_meter);
             $filteredVolumeSm3 += $volumeSm3;
         }
 
@@ -590,11 +592,11 @@ class DataPencatatanController extends Controller
             // Ambil waktu untuk mendapatkan pricing yang tepat
             $waktuAwalYearMonth = Carbon::parse($dataInput['pembacaan_awal']['waktu'])->format('Y-m');
             $waktuAwal = Carbon::parse($dataInput['pembacaan_awal']['waktu']);
-            $pricingInfo = $customer->getPricingForYearMonth($waktuAwalYearMonth, $waktuAwal);
+            $itemPricing = $customer->getPricingForYearMonth($waktuAwalYearMonth, $waktuAwal);
 
             $volumeFlowMeter = floatval($dataInput['volume_flow_meter'] ?? 0);
-            $volumeSm3 = $volumeFlowMeter * floatval($pricingInfo['koreksi_meter'] ?? $customer->koreksi_meter);
-            $filteredTotalPurchases += $volumeSm3 * floatval($pricingInfo['harga_per_meter_kubik'] ?? $customer->harga_per_meter_kubik);
+            $volumeSm3 = $volumeFlowMeter * floatval($itemPricing['koreksi_meter'] ?? $customer->koreksi_meter);
+            $filteredTotalPurchases += $volumeSm3 * floatval($itemPricing['harga_per_meter_kubik'] ?? $customer->harga_per_meter_kubik);
         }
 
         // Calculate total deposits for the filtered period (current month only)
