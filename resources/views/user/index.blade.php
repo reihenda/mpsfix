@@ -617,4 +617,8 @@ $(document).ready(function() {
     }, 5000);
 });
 </script>
+@include('data-pencatatan.partials.status-customer-js')
+<style>
+    tr.baris-nonaktif td { color: #8a8f95; background-color: #f1f2f4 !important; }
+</style>
 @endsection

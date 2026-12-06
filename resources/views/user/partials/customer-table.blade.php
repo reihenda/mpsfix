@@ -34,7 +34,7 @@
                         </td>
                     </tr>
                 @endif
-                <tr>
+                <tr class="{{ $user->is_active ? '' : 'baris-nonaktif' }}">
                     <td>{{ $user->name }}</td>
                     <td>{{ $user->email }}</td>
                     <td>{{ $user->no_kontrak ?? '-' }}</td>
@@ -51,9 +51,10 @@
                         </span>
                     </td>
                     <td>{{ $user->created_at->format('d/m/Y H:i') }}</td>
-                    <td>
-                        <span class="badge badge-success">Aktif</span>
-                    </td>
+                    @include('data-pencatatan.partials.status-customer-cell', [
+                        'akun' => $user,
+                        'bolehUbahStatus' => $user->isCustomer() || $user->isMmbtu() || $user->isFOB(),
+                    ])
                     <td>
                         <div class="btn-group">
                             @if($user->isCustomer() || $user->isMmbtu())

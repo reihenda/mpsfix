@@ -373,7 +373,8 @@ class DataPencatatanController extends Controller
             ? "{$customer->name} diaktifkan kembali."
             : "{$customer->name} dinonaktifkan dan disembunyikan dari daftar. Datanya tetap tersimpan.";
 
-        return redirect()->route('data-pencatatan.index')->with('success', $pesan);
+        // Kembali ke halaman asal (Pencatatan Data Customer atau Kelola User)
+        return redirect()->back(fallback: route('data-pencatatan.index'))->with('success', $pesan);
     }
 
     /** Simpan penerima & status notifikasi email saldo di bawah minimum (09.00 WIB). */
