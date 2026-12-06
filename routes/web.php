@@ -126,6 +126,9 @@ Route::middleware(['auth', 'role:admin,superadmin,staff'])->group(function () {
         ->name('data-pencatatan.create');
     Route::post('/data-pencatatan', [DataPencatatanController::class, 'store'])
         ->name('data-pencatatan.store');
+    // Status aktif/non aktif customer & FOB (non aktif disembunyikan di daftar, data tetap ada)
+    Route::post('/data-pencatatan/customer/{customer}/status', [DataPencatatanController::class, 'ubahStatusCustomer'])
+        ->name('data-pencatatan.status-customer');
     Route::get('/data-pencatatan/{dataPencatatan}/edit', [DataPencatatanController::class, 'edit'])
         ->name('data-pencatatan.edit')->where('dataPencatatan', '[0-9]+');
     Route::put('/data-pencatatan/{dataPencatatan}', [DataPencatatanController::class, 'update'])

@@ -342,21 +342,38 @@ class DataPencatatanController extends Controller
     {
         // Fetch only customers (not admin or superadmin)
         $customers = User::whereIn('role', [User::ROLE_CUSTOMER, User::ROLE_MMBTU])
-            ->withCount('dataPencatatan')
             ->orderBy('name')
             ->get();
 
         // Sisa saldo & status terhadap minimum saldo per customer
         $saldo = $customers->mapWithKeys(fn ($c) => [$c->id => $c->statusSaldoMinimum()]);
-        $diBawahMinimum = $customers->filter(fn ($c) => $saldo[$c->id]['status'] === 'di_bawah')->values();
-        $belumDiatur = $customers->filter(fn ($c) => $saldo[$c->id]['status'] === 'belum_diatur')->values();
+        // Peringatan saldo hanya untuk customer aktif; customer non aktif disembunyikan di daftar
+        $diBawahMinimum = $customers->filter(fn ($c) => $c->is_active && $saldo[$c->id]['status'] === 'di_bawah')->values();
+        $belumDiatur = $customers->filter(fn ($c) => $c->is_active && $saldo[$c->id]['status'] === 'belum_diatur')->values();
+        $bolehUbahStatus = Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isStaff();
         $bolehAturMinimum = Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isKeuangan();
         $notifPenerima = implode(', ', \App\Models\PengaturanSistem::penerimaNotifSaldo());
         $notifAktif = \App\Models\PengaturanSistem::notifSaldoAktif();
 
         // Fetch FOB users
-        $fobs = User::where('role', User::ROLE_FOB)->get();
-        return view('data-pencatatan.index', compact('customers', 'fobs', 'saldo', 'diBawahMinimum', 'belumDiatur', 'bolehAturMinimum', 'notifPenerima', 'notifAktif'));
+        $fobs = User::where('role', User::ROLE_FOB)->orderBy('name')->get();
+        return view('data-pencatatan.index', compact('customers', 'fobs', 'saldo', 'diBawahMinimum', 'belumDiatur', 'bolehAturMinimum', 'bolehUbahStatus', 'notifPenerima', 'notifAktif'));
+    }
+
+    /** Aktifkan / non aktifkan customer atau FOB. Hanya menandai; semua data tetap tersimpan. */
+    public function ubahStatusCustomer(Request $request, User $customer)
+    {
+        abort_unless(Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isStaff(), 403);
+        abort_unless($customer->isCustomer() || $customer->isMmbtu() || $customer->isFOB(), 404);
+
+        $data = $request->validate(['is_active' => 'required|boolean']);
+        $customer->forceFill(['is_active' => (bool) $data['is_active']])->saveQuietly();
+
+        $pesan = $customer->is_active
+            ? "{$customer->name} diaktifkan kembali."
+            : "{$customer->name} dinonaktifkan dan disembunyikan dari daftar. Datanya tetap tersimpan.";
+
+        return redirect()->route('data-pencatatan.index')->with('success', $pesan);
     }
 
     /** Simpan penerima & status notifikasi email saldo di bawah minimum (09.00 WIB). */

@@ -17,7 +17,7 @@ class NotifikasiSaldoService
     /** @return array{di_bawah: \Illuminate\Support\Collection, belum_diatur: \Illuminate\Support\Collection} */
     public function kondisi(): array
     {
-        $customers = User::where('role', User::ROLE_CUSTOMER)->orderBy('name')->get();
+        $customers = User::where('role', User::ROLE_CUSTOMER)->where('is_active', true)->orderBy('name')->get(); // customer non aktif tidak diingatkan
         $diBawah = collect();
         $belumDiatur = collect();
 

@@ -53,6 +53,12 @@
                 <div class="card-header">
                     <h3 class="card-title">Daftar Customer</h3>
                     <div class="card-tools">
+                        @php $jumlahNonaktif = $customers->where('is_active', false)->count(); @endphp
+                        <button type="button" class="btn btn-light btn-sm mr-1 btn-toggle-nonaktif" data-tabel="customersTable"
+                                {{ $jumlahNonaktif ? '' : 'disabled' }} title="Customer non aktif disembunyikan dari daftar">
+                            <i class="fas fa-eye mr-1"></i> <span class="label-toggle">Tampilkan non aktif</span>
+                            <span class="badge badge-secondary ml-1">{{ $jumlahNonaktif }}</span>
+                        </button>
                         @if ($bolehAturMinimum)
                             <button type="button" class="btn btn-light btn-sm mr-1" data-toggle="modal" data-target="#modalNotifikasiSaldo"
                                     title="Email harian 09.00 WIB untuk customer di bawah minimum saldo">
@@ -76,7 +82,7 @@
                                 <th class="text-right">Sisa Saldo</th>
                                 <th class="text-right">Minimum Saldo</th>
                                 <th>Status Saldo</th>
-                                <th>Total Data Pencatatan</th>
+                                <th>Status Customer</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
@@ -88,7 +94,8 @@
                                     $desimal = $s['mata_uang'] === '$' ? 2 : 0;
                                     $urutanStatus = ['di_bawah' => 0, 'belum_diatur' => 1, 'aman' => 2, 'tanpa_deposit' => 3, 'tidak_berlaku' => 4][$s['status']];
                                 @endphp
-                                <tr class="{{ $s['status'] === 'di_bawah' ? 'table-danger' : '' }}">
+                                <tr class="{{ !$customer->is_active ? 'baris-nonaktif' : ($s['status'] === 'di_bawah' ? 'table-danger' : '') }}"
+                                    data-aktif="{{ $customer->is_active ? 1 : 0 }}">
                                     <td>{{ $no++ }}</td>
                                     <td>
                                         {{ $customer->name }}
@@ -142,11 +149,7 @@
                                                 <span class="badge badge-success"><i class="fas fa-check mr-1"></i>Aman</span>
                                         @endswitch
                                     </td>
-                                    <td data-order="{{ $customer->data_pencatatan_count }}">
-                                        <span class="badge badge-info">
-                                            {{ $customer->data_pencatatan_count }} Data
-                                        </span>
-                                    </td>
+                                    @include('data-pencatatan.partials.status-customer-cell', ['akun' => $customer])
                                     <td>
                                         <div class="btn-group">
                                             <a href="{{ route('data-pencatatan.customer-detail', $customer->id) }}"
@@ -246,13 +249,19 @@
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">Daftar FOB</h3>
-                    @if (Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isStaff())
-                        <div class="card-tools">
+                    <div class="card-tools">
+                        @php $jumlahFobNonaktif = $fobs->where('is_active', false)->count(); @endphp
+                        <button type="button" class="btn btn-light btn-sm mr-1 btn-toggle-nonaktif" data-tabel="fobsTable"
+                                {{ $jumlahFobNonaktif ? '' : 'disabled' }} title="FOB non aktif disembunyikan dari daftar">
+                            <i class="fas fa-eye mr-1"></i> <span class="label-toggle">Tampilkan non aktif</span>
+                            <span class="badge badge-secondary ml-1">{{ $jumlahFobNonaktif }}</span>
+                        </button>
+                        @if (Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isStaff())
                             <a href="{{ route('data-pencatatan.fob.create') }}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-plus"></i> Tambah Data FOB
                             </a>
-                        </div>
-                    @endif
+                        @endif
+                    </div>
                 </div>
                 <div class="card-body table-responsive">
                     <table class="table table-bordered table-striped" id="fobsTable">
@@ -261,22 +270,18 @@
                                 <th>No</th>
                                 <th>Nama FOB</th>
                                 <th>Email</th>
-                                <th>Total Data Pencatatan</th>
+                                <th>Status Customer</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @php $no = 1; @endphp
                             @foreach ($fobs as $fob)
-                                <tr>
+                                <tr class="{{ $fob->is_active ? '' : 'baris-nonaktif' }}" data-aktif="{{ $fob->is_active ? 1 : 0 }}">
                                     <td>{{ $no++ }}</td>
                                     <td>{{ $fob->name }}</td>
                                     <td>{{ $fob->email }}</td>
-                                    <td>
-                                        <span class="badge badge-info">
-                                            {{ $fob->dataPencatatan()->count() }} Data
-                                        </span>
-                                    </td>
+                                    @include('data-pencatatan.partials.status-customer-cell', ['akun' => $fob])
                                     <td>
                                         <div class="btn-group">
                                             <a href="{{ route('data-pencatatan.fob-detail', $fob->id) }}"
@@ -329,6 +334,54 @@
                 "lengthChange": false,
                 "autoWidth": false,
             });
+
+            // ===== Customer / FOB non aktif: disembunyikan, bisa ditampilkan lewat tombol =====
+            var tampilNonaktif = { customersTable: false, fobsTable: false };
+            $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                var id = settings.nTable.id;
+                if (!(id in tampilNonaktif) || tampilNonaktif[id]) return true;
+                var tr = settings.aoData[dataIndex].nTr;
+                return !tr || tr.getAttribute('data-aktif') !== '0';
+            });
+            // Nomor urut mengikuti baris yang tampil
+            ['customersTable', 'fobsTable'].forEach(function (id) {
+                var t = $('#' + id).DataTable();
+                t.on('draw.nomor', function () {
+                    t.column(0, { search: 'applied', order: 'applied', page: 'applied' }).nodes().each(function (cell, i) {
+                        cell.innerHTML = t.page.info().start + i + 1;
+                    });
+                });
+                t.draw(false);
+            });
+            $('.btn-toggle-nonaktif').on('click', function () {
+                var b = $(this), id = b.data('tabel');
+                tampilNonaktif[id] = !tampilNonaktif[id];
+                b.toggleClass('btn-light', !tampilNonaktif[id]).toggleClass('btn-secondary', tampilNonaktif[id]);
+                b.find('.label-toggle').text(tampilNonaktif[id] ? 'Sembunyikan non aktif' : 'Tampilkan non aktif');
+                b.find('i').toggleClass('fa-eye', !tampilNonaktif[id]).toggleClass('fa-eye-slash', tampilNonaktif[id]);
+                $('#' + id).DataTable().draw();
+            });
+
+            // Konfirmasi ubah status
+            $(document).on('submit', '.form-status-customer', function (e) {
+                var f = this, aktifkan = $(f).find('input[name="is_active"]').val() === '1';
+                e.preventDefault();
+                Swal.fire({
+                    title: aktifkan ? 'Aktifkan kembali?' : 'Nonaktifkan customer?',
+                    html: '<strong>' + $('<div>').text($(f).data('nama')).html() + '</strong><br>' + (aktifkan
+                        ? 'Customer akan tampil lagi di daftar.'
+                        : 'Customer disembunyikan dari daftar dan peringatan saldo. Semua datanya tetap tersimpan dan bisa diaktifkan kembali.'),
+                    icon: aktifkan ? 'question' : 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: aktifkan ? 'Ya, aktifkan' : 'Ya, nonaktifkan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: aktifkan ? '#28a745' : '#6c757d',
+                }).then(function (r) { if (r.isConfirmed) f.submit(); });
+            });
         });
     </script>
+    <style>
+        tr.baris-nonaktif td { color: #8a8f95; background-color: #f1f2f4 !important; }
+        tr.baris-nonaktif td .badge-danger, tr.baris-nonaktif td .badge-warning { opacity: .6; }
+    </style>
 @endsection

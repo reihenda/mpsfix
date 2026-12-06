@@ -82,7 +82,8 @@ class User extends Authenticatable
         'monthly_balances' => 'array',
         'pricing_history' => 'array',
         'balance_last_updated_at' => 'datetime',
-        'use_realtime_calculation' => 'boolean'
+        'use_realtime_calculation' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     /**
