@@ -1907,35 +1907,28 @@ class User extends Authenticatable
 
     /**
      * Status saldo terhadap minimum saldo (daftar Pencatatan Data Customer).
-     * Minimum saldo khusus customer Rupiah (total deposit - total pembelian).
-     * Customer MMBTU: saldo USD/MMBTU tetap dikembalikan sebagai info, status 'tidak_berlaku'.
+     * Customer biasa: Rupiah (total deposit - total pembelian).
+     * Customer MMBTU: saldo & minimum dalam MMBTU; saldo USD hanya sebagai info.
      *
-     * @return array{saldo: float, saldo_mmbtu: ?float, mata_uang: string, minimum: ?float,
+     * @return array{saldo: float, saldo_usd: ?float, satuan: string, minimum: ?float,
      *               status: string, selisih: ?float}
-     *   status: belum_diatur | tanpa_deposit | di_bawah | aman | tidak_berlaku
+     *   status: belum_diatur | tanpa_deposit | di_bawah | aman
      */
     public function statusSaldoMinimum(): array
     {
         if ($this->isMmbtu()) {
             $s = $this->saldoMmbtu(now());
-            $saldo = $s['usd'];
-            $saldoMmbtu = $s['mmbtu'];
-            $mataUang = '$';
+            // Dibulatkan 2 desimal (sama dengan yang tampil & diinput), supaya saldo tepat di batas = aman
+            $saldo = round($s['mmbtu'], 2);
+            $saldoUsd = $s['usd'];
+            $satuan = 'MMBTU';
         } else {
             $saldo = $this->getCurrentBalance();
-            $saldoMmbtu = null;
-            $mataUang = 'Rp';
+            $saldoUsd = null;
+            $satuan = 'Rp';
         }
 
         $minimum = $this->saldo_minimum !== null ? (float) $this->saldo_minimum : null;
-
-        if ($this->isMmbtu()) {
-            // Minimum saldo hanya untuk customer yang memakai Rupiah
-            return [
-                'saldo' => $saldo, 'saldo_mmbtu' => $saldoMmbtu, 'mata_uang' => $mataUang,
-                'minimum' => null, 'status' => 'tidak_berlaku', 'selisih' => null,
-            ];
-        }
 
         if ($this->saldo_minimum_tanpa_deposit) {
             $status = 'tanpa_deposit';
@@ -1949,11 +1942,21 @@ class User extends Authenticatable
 
         return [
             'saldo' => $saldo,
-            'saldo_mmbtu' => $saldoMmbtu,
-            'mata_uang' => $mataUang,
+            'saldo_usd' => $saldoUsd,
+            'satuan' => $satuan,
             'minimum' => $minimum,
             'status' => $status,
             'selisih' => ($minimum !== null && !$this->saldo_minimum_tanpa_deposit) ? $saldo - $minimum : null,
         ];
+    }
+
+    /** Tulis saldo sesuai satuannya: "Rp 1.000.000" atau "1.000,50 MMBTU". */
+    public static function formatSaldo(float $nilai, string $satuan): string
+    {
+        $tanda = $nilai < 0 ? '-' : '';
+
+        return $satuan === 'MMBTU'
+            ? $tanda . number_format(abs($nilai), 2, ',', '.') . ' MMBTU'
+            : $tanda . 'Rp ' . number_format(abs($nilai), 0, ',', '.');
     }
 }

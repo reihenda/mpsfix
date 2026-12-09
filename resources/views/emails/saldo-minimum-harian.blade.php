@@ -33,10 +33,10 @@
                         <tr>
                             <td style="padding:8px;border:1px solid #e0e0e0;"><a href="{{ $c['url'] }}" style="color:#3f51b5;">{{ $c['nama'] }}</a></td>
                             <td align="right" style="padding:8px;border:1px solid #e0e0e0;color:#c0392b;font-weight:bold;white-space:nowrap;">
-                                {{ $c['saldo'] < 0 ? '-' : '' }}Rp {{ number_format(abs($c['saldo']), 0, ',', '.') }}
+                                {{ \App\Models\User::formatSaldo($c['saldo'], $c['satuan']) }}
                             </td>
-                            <td align="right" style="padding:8px;border:1px solid #e0e0e0;white-space:nowrap;">Rp {{ number_format($c['minimum'], 0, ',', '.') }}</td>
-                            <td align="right" style="padding:8px;border:1px solid #e0e0e0;white-space:nowrap;">Rp {{ number_format($c['kurang'], 0, ',', '.') }}</td>
+                            <td align="right" style="padding:8px;border:1px solid #e0e0e0;white-space:nowrap;">{{ \App\Models\User::formatSaldo($c['minimum'], $c['satuan']) }}</td>
+                            <td align="right" style="padding:8px;border:1px solid #e0e0e0;white-space:nowrap;">{{ \App\Models\User::formatSaldo($c['kurang'], $c['satuan']) }}</td>
                         </tr>
                     @endforeach
                 </table>

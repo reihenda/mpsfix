@@ -23,7 +23,7 @@ Schedule::command('cartrack:sinkron-trip')
     ->withoutOverlapping(30)
     ->runInBackground();
 
-// Email notifikasi customer Rupiah yang saldonya di bawah minimum: setiap hari 09.00 WIB.
+// Email notifikasi customer (Rupiah & MMBTU) yang saldonya di bawah minimum: setiap hari 09.00 WIB.
 // Hanya dikirim bila notifikasi aktif, ada penerima, dan ada customer di bawah minimum.
 Artisan::command('notifikasi:saldo-minimum {--tes : Kirim walau tidak ada customer di bawah minimum}', function () {
     $hasil = app(\App\Services\NotifikasiSaldoService::class)->kirim((bool) $this->option('tes'));

@@ -33,7 +33,7 @@
                     @foreach ($diBawahMinimum as $c)
                         @php $s = $saldo[$c->id]; @endphp
                         <a href="{{ route('data-pencatatan.customer-detail', $c->id) }}" class="badge badge-light ml-1 text-danger">
-                            {{ $c->name }} ({{ $s['mata_uang'] }} {{ number_format($s['saldo'], $s['mata_uang'] === '$' ? 2 : 0, ',', '.') }})
+                            {{ $c->name }} ({{ \App\Models\User::formatSaldo($s['saldo'], $s['satuan']) }})
                         </a>
                     @endforeach
                 </div>
@@ -91,8 +91,7 @@
                             @foreach ($customers as $customer)
                                 @php
                                     $s = $saldo[$customer->id];
-                                    $desimal = $s['mata_uang'] === '$' ? 2 : 0;
-                                    $urutanStatus = ['di_bawah' => 0, 'belum_diatur' => 1, 'aman' => 2, 'tanpa_deposit' => 3, 'tidak_berlaku' => 4][$s['status']];
+                                    $urutanStatus = ['di_bawah' => 0, 'belum_diatur' => 1, 'aman' => 2, 'tanpa_deposit' => 3][$s['status']];
                                 @endphp
                                 <tr class="{{ !$customer->is_active ? 'baris-nonaktif' : ($s['status'] === 'di_bawah' ? 'table-danger' : '') }}"
                                     data-aktif="{{ $customer->is_active ? 1 : 0 }}">
@@ -104,26 +103,25 @@
                                         @endif
                                     </td>
                                     <td class="text-right text-nowrap {{ ($s['saldo'] < 0 || $s['status'] === 'di_bawah') ? 'text-danger font-weight-bold' : '' }}" data-order="{{ $s['saldo'] }}">
-                                        {{ $s['saldo'] < 0 ? '-' : '' }}{{ $s['mata_uang'] }} {{ number_format(abs($s['saldo']), $desimal, ',', '.') }}
-                                        @if ($s['saldo_mmbtu'] !== null)
-                                            <small class="d-block text-muted">{{ number_format($s['saldo_mmbtu'], 2, ',', '.') }} MMBTU</small>
+                                        {{ \App\Models\User::formatSaldo($s['saldo'], $s['satuan']) }}
+                                        @if ($s['saldo_usd'] !== null)
+                                            <small class="d-block text-muted">{{ $s['saldo_usd'] < 0 ? '-' : '' }}$ {{ number_format(abs($s['saldo_usd']), 2, ',', '.') }}</small>
                                         @endif
                                     </td>
-                                    <td class="text-right text-nowrap" data-order="{{ $s['status'] === 'tidak_berlaku' ? -1e17 : ($s['status'] === 'tanpa_deposit' ? -1e15 : ($s['minimum'] ?? -1e16)) }}">
-                                        @if ($s['status'] === 'tidak_berlaku')
-                                            <span class="text-muted" title="Minimum saldo hanya untuk customer Rupiah">Tidak berlaku</span>
-                                        @elseif ($s['status'] === 'tanpa_deposit')
+                                    <td class="text-right text-nowrap" data-order="{{ $s['status'] === 'tanpa_deposit' ? -1e15 : ($s['minimum'] ?? -1e16) }}">
+                                        @if ($s['status'] === 'tanpa_deposit')
                                             <span class="text-muted">Tidak ada deposit</span>
                                         @elseif ($s['minimum'] === null)
                                             <span class="text-muted">-</span>
                                         @else
-                                            {{ $s['mata_uang'] }} {{ number_format($s['minimum'], $desimal, ',', '.') }}
+                                            {{ \App\Models\User::formatSaldo($s['minimum'], $s['satuan']) }}
                                         @endif
-                                        @if ($bolehAturMinimum && $s['status'] !== 'tidak_berlaku')
+                                        @if ($bolehAturMinimum)
                                             <button type="button" class="btn btn-outline-secondary btn-xs ml-1 btn-atur-minimum"
                                                     title="Atur minimum saldo" style="padding: .05rem .4rem; font-size: .75rem;"
                                                     data-url="{{ route('data-pencatatan.saldo-minimum', $customer->id) }}"
                                                     data-nama="{{ $customer->name }}"
+                                                    data-satuan="{{ $s['satuan'] }}"
                                                     data-minimum="{{ $s['minimum'] ?? '' }}"
                                                     data-tanpa-deposit="{{ $s['status'] === 'tanpa_deposit' ? 1 : 0 }}">
                                                 <i class="fas fa-edit"></i> Atur
@@ -134,16 +132,13 @@
                                         @switch($s['status'])
                                             @case('di_bawah')
                                                 <span class="badge badge-danger"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah minimum</span>
-                                                <small class="d-block text-danger">kurang {{ $s['mata_uang'] }} {{ number_format(abs($s['selisih']), $desimal, ',', '.') }}</small>
+                                                <small class="d-block text-danger">kurang {{ \App\Models\User::formatSaldo(abs($s['selisih']), $s['satuan']) }}</small>
                                                 @break
                                             @case('belum_diatur')
                                                 <span class="badge badge-warning"><i class="fas fa-exclamation-triangle mr-1"></i>Belum diatur</span>
                                                 @break
                                             @case('tanpa_deposit')
                                                 <span class="badge badge-secondary">Tanpa deposit</span>
-                                                @break
-                                            @case('tidak_berlaku')
-                                                <span class="badge badge-light border" title="Minimum saldo hanya untuk customer Rupiah">MMBTU · tidak dipantau</span>
                                                 @break
                                             @default
                                                 <span class="badge badge-success"><i class="fas fa-check mr-1"></i>Aman</span>
@@ -179,7 +174,7 @@
                         </div>
                         <div class="modal-body">
                             <p class="text-muted small">
-                                Setiap hari pukul <strong>09.00 WIB</strong>, sistem mengirim email berisi customer Rupiah yang saldonya
+                                Setiap hari pukul <strong>09.00 WIB</strong>, sistem mengirim email berisi customer yang saldonya
                                 <strong>di bawah minimum</strong>. Email hanya dikirim bila ada customer yang di bawah minimum.
                             </p>
                             <div class="form-group">
@@ -226,7 +221,7 @@
                             <label class="custom-control-label" for="modeNominal">Minimum saldo</label>
                         </div>
                         <div class="input-group mb-3 pl-4" id="grupNominal">
-                            <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                            <div class="input-group-prepend"><span class="input-group-text" id="satuanMinimumSaldo">Rp</span></div>
                             <input type="number" step="1" min="0" name="saldo_minimum" id="inputMinimumSaldo" class="form-control" placeholder="mis. 10000000">
                         </div>
                         <div class="custom-control custom-radio">
@@ -323,7 +318,11 @@
                 var b = $(this);
                 $('#formMinimumSaldo').attr('action', b.data('url'));
                 $('#namaMinimumSaldo').text(b.data('nama'));
-                $('#inputMinimumSaldo').val(b.data('minimum') !== '' ? Math.round(b.data('minimum')) : '');
+                // Customer MMBTU: minimum dalam MMBTU (boleh 2 desimal); customer biasa: Rupiah bulat
+                var mmbtu = b.data('satuan') === 'MMBTU', minimum = b.data('minimum');
+                $('#satuanMinimumSaldo').text(b.data('satuan'));
+                $('#inputMinimumSaldo').attr({ step: mmbtu ? '0.01' : '1', placeholder: mmbtu ? 'mis. 100' : 'mis. 10000000' })
+                    .val(minimum === '' ? '' : (mmbtu ? minimum : Math.round(minimum)));
                 $(b.data('tanpa-deposit') == 1 ? '#modeTanpaDeposit' : '#modeNominal').prop('checked', true);
                 aturModeMinimum();
                 $('#modalMinimumSaldo').modal('show');

@@ -420,12 +420,17 @@ class DataPencatatanController extends Controller
     public function updateSaldoMinimum(Request $request, User $customer)
     {
         abort_unless(Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isKeuangan(), 403);
-        // Minimum saldo khusus customer Rupiah (bukan MMBTU/FOB)
-        abort_unless($customer->isCustomer(), 404);
+        // Customer biasa: Rupiah; customer MMBTU: MMBTU (FOB tidak punya minimum saldo)
+        abort_unless($customer->isCustomer() || $customer->isMmbtu(), 404);
+        $satuan = $customer->isMmbtu() ? 'MMBTU' : 'Rp';
 
         $data = $request->validate([
             'mode' => 'required|in:nominal,tanpa_deposit',
-            'saldo_minimum' => 'required_if:mode,nominal|nullable|integer|min:0',
+            'saldo_minimum' => 'required_if:mode,nominal|nullable|min:0|max:999999999999|' . ($satuan === 'MMBTU' ? 'numeric|decimal:0,2' : 'integer'),
+        ], [
+            'saldo_minimum.required_if' => 'Minimum saldo harus diisi.',
+            'saldo_minimum.decimal' => 'Minimum saldo MMBTU maksimal 2 angka desimal.',
+            'saldo_minimum.*' => 'Minimum saldo tidak valid.',
         ]);
 
         if ($data['mode'] === 'tanpa_deposit') {
@@ -433,7 +438,7 @@ class DataPencatatanController extends Controller
             $pesan = "{$customer->name} ditandai tidak ada deposit (tanpa peringatan saldo).";
         } else {
             $customer->forceFill(['saldo_minimum' => $data['saldo_minimum'], 'saldo_minimum_tanpa_deposit' => false])->saveQuietly();
-            $pesan = "Minimum saldo {$customer->name} diatur: Rp " . number_format($data['saldo_minimum'], 0, ',', '.') . '.';
+            $pesan = "Minimum saldo {$customer->name} diatur: " . User::formatSaldo((float) $data['saldo_minimum'], $satuan) . '.';
         }
 
         return redirect()->route('data-pencatatan.index')->with('success', $pesan);

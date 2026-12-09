@@ -1349,6 +1349,10 @@ class UserController extends Controller
             $user->name = $request->name;
             $user->email = $request->email;
             $user->role = $request->role;
+            // Minimum saldo beda satuan (Rupiah vs MMBTU): pindah dari/ke MMBTU harus diatur ulang
+            if ($user->isDirty('role') && in_array(User::ROLE_MMBTU, [$user->getOriginal('role'), $user->role], true)) {
+                $user->saldo_minimum = null;
+            }
             $user->no_kontrak = $request->no_kontrak;
             $user->alamat = $request->alamat;
             $user->nomor_tlpn = $request->nomor_tlpn;
