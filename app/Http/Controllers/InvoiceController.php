@@ -159,10 +159,10 @@ class InvoiceController extends Controller
                     $hargaPeriod = floatval($itemPricingInfo['harga_per_meter_kubik'] ?? $customer->harga_per_meter_kubik);
                 }
 
-                if (!isset($pricingPeriods[$hargaPeriod])) {
-                    $pricingPeriods[$hargaPeriod] = ['harga' => $hargaPeriod, 'volume' => 0];
+                if (!isset($pricingPeriods[(string) $hargaPeriod])) {
+                    $pricingPeriods[(string) $hargaPeriod] = ['harga' => $hargaPeriod, 'volume' => 0];
                 }
-                $pricingPeriods[$hargaPeriod]['volume'] += $volumePeriod;
+                $pricingPeriods[(string) $hargaPeriod]['volume'] += $volumePeriod;
             }
 
             foreach ($pricingPeriods as $period) {
@@ -451,7 +451,7 @@ class InvoiceController extends Controller
                     $hargaGas = floatval($itemPricingInfo['harga_per_mmbtu_usd'] ?? $customer->harga_per_mmbtu_usd ?? 0);
                     $volumeSm3 = $volumeFlowMeter * $koreksiMeter;
                     $volumeMmbtu = $pembajangSm3Mmbtu > 0 ? $volumeSm3 / $pembajangSm3Mmbtu : 0;
-                    $priceKey = $hargaGas;
+                    $priceKey = (string) $hargaGas; // string: kunci float dipotong PHP jadi integer
                     if (!isset($pricingPeriods[$priceKey])) {
                         $pricingPeriods[$priceKey] = ['harga' => $hargaGas, 'volume' => 0, 'volume_sm3' => 0];
                     }
@@ -461,7 +461,7 @@ class InvoiceController extends Controller
                 } else {
                     $volumeSm3 = $volumeFlowMeter * floatval($itemPricingInfo['koreksi_meter'] ?? $customer->koreksi_meter);
                     $hargaGas = floatval($itemPricingInfo['harga_per_meter_kubik'] ?? $customer->harga_per_meter_kubik);
-                    $priceKey = $hargaGas;
+                    $priceKey = (string) $hargaGas; // string: kunci float dipotong PHP jadi integer
                     if (!isset($pricingPeriods[$priceKey])) {
                         $pricingPeriods[$priceKey] = ['harga' => $hargaGas, 'volume' => 0];
                     }
@@ -839,7 +839,7 @@ class InvoiceController extends Controller
                     $hargaGas = floatval($itemPricingInfo['harga_per_mmbtu_usd'] ?? $customer->harga_per_mmbtu_usd ?? 0);
                     $volumeSm3 = $volumeFlowMeter * $koreksiMeter;
                     $volumeMmbtu = $pembajangSm3Mmbtu > 0 ? $volumeSm3 / $pembajangSm3Mmbtu : 0;
-                    $priceKey = $hargaGas;
+                    $priceKey = (string) $hargaGas; // string: kunci float dipotong PHP jadi integer
                     if (!isset($pricingPeriods[$priceKey])) {
                         $pricingPeriods[$priceKey] = [
                             'harga' => $hargaGas, 'volume' => 0, 'volume_sm3' => 0,
@@ -851,7 +851,7 @@ class InvoiceController extends Controller
                 } else {
                     $volumeSm3 = $volumeFlowMeter * floatval($itemPricingInfo['koreksi_meter'] ?? $customer->koreksi_meter);
                     $hargaGas = floatval($itemPricingInfo['harga_per_meter_kubik'] ?? $customer->harga_per_meter_kubik);
-                    $priceKey = $hargaGas;
+                    $priceKey = (string) $hargaGas; // string: kunci float dipotong PHP jadi integer
                     if (!isset($pricingPeriods[$priceKey])) {
                         $pricingPeriods[$priceKey] = [
                             'harga' => $hargaGas, 'volume' => 0,

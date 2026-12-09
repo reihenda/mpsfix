@@ -73,6 +73,11 @@
                             @endphp
 
                             @foreach ($pricingHistory as $pricing)
+                                @php
+                                    if ($isMmbtu && ($pricing['type'] ?? null) === 'custom_period' && !empty($pricing['start_date'])) {
+                                        $pricing = $customer->lengkapiPeriodeKhususMmbtu($pricing, \Carbon\Carbon::parse($pricing['start_date'])->format('Y-m'));
+                                    }
+                                @endphp
                                 <tr>
                                     <td>{{ $no++ }}</td>
                                     <td>

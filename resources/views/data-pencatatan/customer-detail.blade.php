@@ -1948,6 +1948,37 @@
                             </div>
 
                             <div class="row">
+                                @if($isMmbtu)
+                                <!-- Harga per MMBTU (USD) -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="modalHargaPerMmbtuKhusus"><strong>Harga per MMBTU (USD)</strong></label>
+                                        <div class="input-group">
+                                            <div class="input-group-prepend">
+                                                <span class="input-group-text">$</span>
+                                            </div>
+                                            <input type="number" step="0.0001" min="0" name="harga_per_mmbtu_usd"
+                                                id="modalHargaPerMmbtuKhusus" class="form-control"
+                                                value="{{ old('harga_per_mmbtu_usd', $pricingInfo['harga_per_mmbtu_usd'] ?? ($customer->harga_per_mmbtu_usd ?? 0)) }}"
+                                                placeholder="Harga per MMBTU dalam USD" required>
+                                            <div class="input-group-append">
+                                                <span class="input-group-text">/MMBTU</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Pembagi SM3 ke MMBTU -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="modalPembagiKhusus"><strong>Pembagi SM3 → MMBTU</strong></label>
+                                        <input type="number" step="0.000001" min="0.0001" name="pembagi_sm3_ke_mmbtu"
+                                            id="modalPembagiKhusus" class="form-control"
+                                            value="{{ old('pembagi_sm3_ke_mmbtu', $pricingInfo['pembagi_sm3_ke_mmbtu'] ?? $pricingInfo['pembaji_sm3_ke_mmbtu'] ?? ($customer->pembagi_sm3_ke_mmbtu ?? 1)) }}"
+                                            placeholder="Nilai pembagi SM3 ke MMBTU" required>
+                                    </div>
+                                </div>
+                                @else
                                 <!-- Harga per meter kubik -->
                                 <div class="col-md-6">
                                     <div class="form-group">
@@ -1970,6 +2001,7 @@
                                         </div>
                                     </div>
                                 </div>
+                                @endif
 
                                 <!-- Tekanan keluar -->
                                 <div class="col-md-6">
@@ -2778,15 +2810,20 @@
                 const today = new Date();
                 const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
 
-                $('#startDate').val(today.toISOString().split('T')[0]);
-                $('#endDate').val(endOfMonth.toISOString().split('T')[0]);
+                // Tanggal lokal: toISOString() memakai UTC sehingga mundur satu hari di WIB
+                const tglLokal = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+                $('#startDate').val(tglLokal(today));
+                $('#endDate').val(tglLokal(endOfMonth));
             });
 
             // Validasi form periode khusus
             $('#pricingKhususForm').on('submit', function(e) {
                 const startDate = new Date($('#startDate').val());
                 const endDate = new Date($('#endDate').val());
-                const hargaPerM3 = parseFloat($('#modalHargaPerM3Khusus').val());
+                // Customer MMBTU: harga USD/MMBTU + pembagi; customer biasa: harga Rupiah/m³
+                const $hargaKhusus = $('#modalHargaPerMmbtuKhusus, #modalHargaPerM3Khusus');
+                const hargaKhusus = parseFloat($hargaKhusus.val());
+                const $pembagiKhusus = $('#modalPembagiKhusus');
                 const tekananKeluar = parseFloat($('#modalTekananKeluarKhusus').val());
                 const suhu = parseFloat($('#modalSuhuKhusus').val());
 
@@ -2802,11 +2839,21 @@
                 }
 
                 // Validasi harga
-                if (isNaN(hargaPerM3) || hargaPerM3 < 0) {
-                    $('#modalHargaPerM3Khusus').addClass('is-invalid');
+                if (isNaN(hargaKhusus) || hargaKhusus < 0) {
+                    $hargaKhusus.addClass('is-invalid');
                     hasError = true;
                 } else {
-                    $('#modalHargaPerM3Khusus').removeClass('is-invalid');
+                    $hargaKhusus.removeClass('is-invalid');
+                }
+
+                // Validasi pembagi (hanya customer MMBTU)
+                if ($pembagiKhusus.length > 0) {
+                    if (!(parseFloat($pembagiKhusus.val()) > 0)) {
+                        $pembagiKhusus.addClass('is-invalid');
+                        hasError = true;
+                    } else {
+                        $pembagiKhusus.removeClass('is-invalid');
+                    }
                 }
 
                 // Validasi tekanan

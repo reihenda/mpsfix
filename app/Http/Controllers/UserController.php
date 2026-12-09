@@ -443,6 +443,12 @@ class UserController extends Controller
             return redirect()->back()->with('error', 'Anda tidak memiliki izin');
         }
 
+        // Customer MMBTU: harga USD/MMBTU + pembagi, bukan Rupiah/m³
+        $customerMmbtu = User::findOrFail($customerId);
+        if ($customerMmbtu->isMmbtu()) {
+            return $this->simpanPeriodeKhususMmbtu($request, $customerMmbtu);
+        }
+
         // Validasi input untuk periode khusus
         $validator = Validator::make($request->all(), [
             'harga_per_meter_kubik' => 'required|numeric|min:0',
@@ -562,6 +568,72 @@ class UserController extends Controller
             DB::rollBack();
             return redirect()->back()->with('error', 'Gagal menyimpan periode khusus: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Simpan periode khusus customer MMBTU (harga USD/MMBTU, pembagi Sm3 ke MMBTU, koreksi meter)
+     */
+    private function simpanPeriodeKhususMmbtu(Request $request, User $customer)
+    {
+        $validator = Validator::make($request->all(), [
+            'harga_per_mmbtu_usd' => 'required|numeric|min:0',
+            'pembagi_sm3_ke_mmbtu' => 'required|numeric|min:0.0001',
+            'tekanan_keluar' => 'required|numeric|min:0',
+            'suhu' => 'required|numeric',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+        ], [
+            'harga_per_mmbtu_usd.*' => 'Harga per MMBTU (USD) harus diisi angka dan tidak boleh kurang dari 0',
+            'pembagi_sm3_ke_mmbtu.*' => 'Pembagi SM3 ke MMBTU harus diisi angka lebih dari 0',
+            'tekanan_keluar.*' => 'Tekanan keluar harus diisi angka dan tidak boleh kurang dari 0',
+            'suhu.*' => 'Suhu harus diisi angka',
+            'start_date.*' => 'Tanggal awal harus diisi',
+            'end_date.after_or_equal' => 'Tanggal akhir harus setelah atau sama dengan tanggal awal',
+            'end_date.*' => 'Tanggal akhir harus diisi',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput()
+                ->with('error', 'Gagal menyimpan periode khusus: ' . $validator->errors()->first());
+        }
+
+        $startDate = Carbon::parse($request->input('start_date'))->startOfDay();
+        $endDate = Carbon::parse($request->input('end_date'))->endOfDay();
+        $tekanan = floatval($request->input('tekanan_keluar'));
+        $suhu = floatval($request->input('suhu'));
+
+        try {
+            $digantikan = DB::transaction(fn () => $customer->addCustomPeriodPricingMmbtu(
+                floatval($request->input('harga_per_mmbtu_usd')),
+                floatval($request->input('pembagi_sm3_ke_mmbtu')),
+                $tekanan,
+                $suhu,
+                self::hitungKoreksiMeter($tekanan, $suhu),
+                $startDate,
+                $endDate
+            ));
+        } catch (\Exception $e) {
+            \Log::error('Gagal menyimpan periode khusus MMBTU', ['user_id' => $customer->id, 'error' => $e->getMessage()]);
+            return redirect()->back()->withInput()->with('error', 'Gagal menyimpan periode khusus: ' . $e->getMessage());
+        }
+
+        $format = fn ($dari, $sampai) => Carbon::parse($dari)->format('d M Y') . ' sampai ' . Carbon::parse($sampai)->format('d M Y');
+        $pesan = 'Harga dan koreksi meter untuk periode khusus ' . $format($startDate, $endDate) . ' berhasil disimpan';
+
+        // Beri tahu bila ada periode lama yang beririsan (bukan sekadar simpan ulang rentang yang sama)
+        $lama = collect($digantikan)
+            ->map(fn ($e) => $format($e['start_date'], $e['end_date']))
+            ->reject(fn ($r) => $r === $format($startDate, $endDate));
+        if ($lama->isNotEmpty()) {
+            $pesan .= '. Periode khusus lama yang beririsan digantikan: ' . $lama->implode('; ');
+        }
+
+        return redirect()->route('data-pencatatan.customer-detail', [
+            'customer' => $customer->id,
+            'bulan' => $startDate->month,
+            'tahun' => $startDate->year,
+            'refresh' => true,
+        ])->with('success', $pesan);
     }
 
     /**

@@ -439,6 +439,9 @@ class User extends Authenticatable
                             return $result;
                         }
 
+                        // Customer MMBTU: periode khusus wajib punya harga USD & pembagi
+                        $entry = $this->lengkapiPeriodeKhususMmbtu($entry, $specificDateTime->format('Y-m'));
+
                         $entry['is_price_set'] = true;
                         return $entry;
                     }
@@ -1515,6 +1518,71 @@ class User extends Authenticatable
             ]);
             return false;
         }
+    }
+
+    /**
+     * Simpan periode khusus (rentang tanggal) customer MMBTU: harga USD/MMBTU, pembagi, koreksi meter.
+     * Periode khusus lama yang beririsan digantikan seluruhnya (tidak boleh ada dua harga di tanggal yang sama).
+     *
+     * @return array Periode khusus lama yang digantikan
+     */
+    public function addCustomPeriodPricingMmbtu(float $hargaPerMmbtuUsd, float $pembagiSm3Mmbtu, float $tekananKeluar, float $suhu, float $koreksiMeter, Carbon $startDate, Carbon $endDate): array
+    {
+        $digantikan = [];
+        $pricingHistory = [];
+
+        foreach ($this->ensureArray($this->pricing_history) as $entry) {
+            $beririsan = ($entry['type'] ?? null) === 'custom_period'
+                && $startDate->lte(Carbon::parse($entry['end_date']))
+                && $endDate->gte(Carbon::parse($entry['start_date']));
+
+            if ($beririsan) {
+                $digantikan[] = $entry;
+            } else {
+                $pricingHistory[] = $entry;
+            }
+        }
+
+        $pricingHistory[] = [
+            'type' => 'custom_period',
+            'start_date' => $startDate->format('Y-m-d H:i:s'),
+            'end_date' => $endDate->format('Y-m-d H:i:s'),
+            'harga_per_meter_kubik' => 0, // tidak dipakai untuk MMBTU
+            'harga_per_mmbtu_usd' => round($hargaPerMmbtuUsd, 4),
+            'pembagi_sm3_ke_mmbtu' => round($pembagiSm3Mmbtu, 6),
+            'tekanan_keluar' => round($tekananKeluar, 3),
+            'suhu' => round($suhu, 2),
+            'koreksi_meter' => round($koreksiMeter, 8),
+            'is_mmbtu' => true,
+        ];
+
+        $this->setAttribute('pricing_history', $pricingHistory);
+        $this->save();
+        $this->sinkronTotalMmbtu();
+
+        return $digantikan;
+    }
+
+    /**
+     * Periode khusus customer MMBTU yang dulu tersimpan lewat form Rupiah tidak punya harga USD & pembagi
+     * (pemakaiannya jadi terhitung $0). Nilai yang kurang diambil dari harga bulanan bulan itu.
+     */
+    public function lengkapiPeriodeKhususMmbtu(array $entry, string $yearMonth): array
+    {
+        if (!$this->isMmbtu() || (isset($entry['harga_per_mmbtu_usd']) && isset($entry['pembagi_sm3_ke_mmbtu']))) {
+            return $entry;
+        }
+
+        $bulanan = collect($this->ensureArray($this->pricing_history))->firstWhere('year_month', $yearMonth) ?? [];
+
+        $entry['harga_per_meter_kubik'] = 0;
+        $entry['harga_per_mmbtu_usd'] ??= $bulanan['harga_per_mmbtu_usd'] ?? floatval($this->harga_per_mmbtu_usd);
+        $entry['pembagi_sm3_ke_mmbtu'] ??= $bulanan['pembagi_sm3_ke_mmbtu']
+            ?? $bulanan['pembaji_sm3_ke_mmbtu']
+            ?? floatval($this->pembagi_sm3_ke_mmbtu);
+        $entry['is_mmbtu'] = true;
+
+        return $entry;
     }
 
     /**
