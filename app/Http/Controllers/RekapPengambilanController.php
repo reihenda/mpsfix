@@ -69,7 +69,7 @@ class RekapPengambilanController extends Controller
         }
 
         // Get list customer untuk dropdown
-        $customers = User::where('role', 'customer')->orWhere('role', 'fob')->get();
+        $customers = $this->daftarCustomer();
 
         return view('rekap-pengambilan.index', compact(
             'rekapPengambilan',
@@ -232,7 +232,7 @@ class RekapPengambilanController extends Controller
      */
     public function create()
     {
-        $customers = User::where('role', 'customer')->orWhere('role', 'fob')->get();
+        $customers = $this->daftarCustomer();
         $nomorPolisList = NomorPolisi::orderBy('nopol')->get();
         $alamatList = AlamatPengambilan::orderBy('nama_alamat')->get();
 
@@ -244,7 +244,7 @@ class RekapPengambilanController extends Controller
      */
     public function createWithCustomer(User $customer)
     {
-        $customers = User::where('role', 'customer')->orWhere('role', 'fob')->get();
+        $customers = $this->daftarCustomer();
         $nomorPolisList = NomorPolisi::orderBy('nopol')->get();
         $alamatList = AlamatPengambilan::orderBy('nama_alamat')->get();
         $selectedCustomer = $customer;
@@ -404,7 +404,7 @@ class RekapPengambilanController extends Controller
      */
     public function edit(RekapPengambilan $rekapPengambilan)
     {
-        $customers = User::where('role', 'customer')->orWhere('role', 'fob')->get();
+        $customers = $this->daftarCustomer();
         $nomorPolisList = NomorPolisi::orderBy('nopol')->get();
         $alamatList = AlamatPengambilan::orderBy('nama_alamat')->get();
 
@@ -593,5 +593,13 @@ class RekapPengambilanController extends Controller
 
         return redirect()->route('rekap-pengambilan.index')
             ->with('success', 'Data pengambilan berhasil dihapus.');
+    }
+
+    /** Customer yang bisa dipilih di Rekap Pengambilan: customer biasa, customer MMBTU, dan FOB. */
+    private function daftarCustomer()
+    {
+        return User::whereIn('role', [User::ROLE_CUSTOMER, User::ROLE_MMBTU, User::ROLE_FOB])
+            ->orderBy('name')
+            ->get();
     }
 }

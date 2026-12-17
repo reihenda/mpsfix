@@ -66,7 +66,7 @@
                                         <option value="">-- Pilih Customer --</option>
                                         @foreach($customers as $customer)
                                             <option value="{{ $customer->id }}" {{ (old('customer_id', $rekapPengambilan->customer_id) == $customer->id) ? 'selected' : '' }}>
-                                                {{ $customer->name }} ({{ ucfirst($customer->role) }})
+                                                {{ $customer->name }} ({{ $customer->isMmbtu() ? 'Customer MMBTU' : ucfirst($customer->role) }})
                                             </option>
                                         @endforeach
                                     </select>

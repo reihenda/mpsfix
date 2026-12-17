@@ -56,7 +56,7 @@
                             @if(isset($selectedCustomer))
                                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                                     <i class="fas fa-check-circle mr-2"></i>
-                                    <strong>Customer terpilih:</strong> {{ $selectedCustomer->name }} ({{ ucfirst($selectedCustomer->role) }})
+                                    <strong>Customer terpilih:</strong> {{ $selectedCustomer->name }} ({{ $selectedCustomer->isMmbtu() ? 'Customer MMBTU' : ucfirst($selectedCustomer->role) }})
                                     <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                                         <span aria-hidden="true">&times;</span>
                                     </button>
@@ -80,7 +80,7 @@
                                                     }
                                                 @endphp
                                                 <option value="{{ $customer->id }}" {{ $selected ? 'selected' : '' }}>
-                                                    {{ $customer->name }} ({{ ucfirst($customer->role) }})
+                                                    {{ $customer->name }} ({{ $customer->isMmbtu() ? 'Customer MMBTU' : ucfirst($customer->role) }})
                                                 </option>
                                             @endforeach
                                         </select>
