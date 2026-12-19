@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Email notifikasi customer yang saldonya di bawah minimum (Rupiah; MMBTU untuk customer MMBTU).
+ * Email notifikasi customer yang saldonya di bawah minimum (customer & FOB: Rupiah; customer MMBTU: MMBTU).
  * Dipakai oleh jadwal harian (09.00 WIB) dan tombol "Kirim tes sekarang".
  */
 class NotifikasiSaldoService
@@ -17,7 +17,7 @@ class NotifikasiSaldoService
     /** @return array{di_bawah: \Illuminate\Support\Collection, belum_diatur: \Illuminate\Support\Collection} */
     public function kondisi(): array
     {
-        $customers = User::whereIn('role', [User::ROLE_CUSTOMER, User::ROLE_MMBTU])->where('is_active', true)->orderBy('name')->get(); // customer non aktif tidak diingatkan
+        $customers = User::whereIn('role', [User::ROLE_CUSTOMER, User::ROLE_MMBTU, User::ROLE_FOB])->where('is_active', true)->orderBy('name')->get(); // customer non aktif tidak diingatkan
         $diBawah = collect();
         $belumDiatur = collect();
 
@@ -30,7 +30,7 @@ class NotifikasiSaldoService
                     'saldo' => $s['saldo'],
                     'minimum' => $s['minimum'],
                     'kurang' => abs($s['selisih']),
-                    'url' => route('data-pencatatan.customer-detail', $c->id),
+                    'url' => route($c->isFOB() ? 'data-pencatatan.fob-detail' : 'data-pencatatan.customer-detail', $c->id),
                 ]);
             } elseif ($s['status'] === 'belum_diatur') {
                 $belumDiatur->push($c->name);

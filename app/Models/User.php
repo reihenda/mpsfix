@@ -1908,6 +1908,7 @@ class User extends Authenticatable
     /**
      * Status saldo terhadap minimum saldo (daftar Pencatatan Data Customer).
      * Customer biasa: Rupiah (total deposit - total pembelian).
+     * FOB: Rupiah, pembelian dihitung langsung dari rekap pengambilan (lihat saldoFob).
      * Customer MMBTU: saldo & minimum dalam MMBTU; saldo USD hanya sebagai info.
      *
      * @return array{saldo: float, saldo_usd: ?float, satuan: string, minimum: ?float,
@@ -1922,6 +1923,10 @@ class User extends Authenticatable
             $saldo = round($s['mmbtu'], 2);
             $saldoUsd = $s['usd'];
             $satuan = 'MMBTU';
+        } elseif ($this->isFOB()) {
+            $saldo = $this->saldoFob();
+            $saldoUsd = null;
+            $satuan = 'Rp';
         } else {
             $saldo = $this->getCurrentBalance();
             $saldoUsd = null;
@@ -1948,6 +1953,23 @@ class User extends Authenticatable
             'status' => $status,
             'selisih' => ($minimum !== null && !$this->saldo_minimum_tanpa_deposit) ? $saldo - $minimum : null,
         ];
+    }
+
+    /**
+     * Saldo FOB = total deposit - (volume rekap pengambilan x harga per tanggalnya).
+     * Sama dengan perhitungan halaman detail FOB; total_purchases tersimpan baru diperbarui
+     * saat halaman itu dibuka, jadi bisa tertinggal setelah ada pengambilan atau harga baru.
+     */
+    public function saldoFob(): float
+    {
+        $pembelian = 0.0;
+        foreach (RekapPengambilan::where('customer_id', $this->id)->get(['tanggal', 'volume']) as $item) {
+            $tanggal = Carbon::parse($item->tanggal);
+            $pricing = $this->getPricingForYearMonth($tanggal->format('Y-m'), $tanggal);
+            $pembelian += floatval($item->volume) * floatval($pricing['harga_per_meter_kubik'] ?? $this->harga_per_meter_kubik);
+        }
+
+        return floatval($this->total_deposit) - $pembelian;
     }
 
     /** Tulis saldo sesuai satuannya: "Rp 1.000.000" atau "1.000,50 MMBTU". */

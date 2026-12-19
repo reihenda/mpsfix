@@ -347,16 +347,18 @@ class DataPencatatanController extends Controller
 
         // Sisa saldo & status terhadap minimum saldo per customer
         $saldo = $customers->mapWithKeys(fn ($c) => [$c->id => $c->statusSaldoMinimum()]);
-        // Peringatan saldo hanya untuk customer aktif; customer non aktif disembunyikan di daftar
-        $diBawahMinimum = $customers->filter(fn ($c) => $c->is_active && $saldo[$c->id]['status'] === 'di_bawah')->values();
-        $belumDiatur = $customers->filter(fn ($c) => $c->is_active && $saldo[$c->id]['status'] === 'belum_diatur')->values();
         $bolehUbahStatus = Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isStaff();
         $bolehAturMinimum = Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isKeuangan();
         $notifPenerima = implode(', ', \App\Models\PengaturanSistem::penerimaNotifSaldo());
         $notifAktif = \App\Models\PengaturanSistem::notifSaldoAktif();
 
-        // Fetch FOB users
+        // Fetch FOB users (minimum saldo dalam Rupiah, sama seperti customer biasa)
         $fobs = User::where('role', User::ROLE_FOB)->orderBy('name')->get();
+        $saldo = $saldo->union($fobs->mapWithKeys(fn ($f) => [$f->id => $f->statusSaldoMinimum()]));
+        // Peringatan saldo hanya untuk customer & FOB aktif; yang non aktif disembunyikan di daftar
+        $semuaAkun = $customers->concat($fobs);
+        $diBawahMinimum = $semuaAkun->filter(fn ($c) => $c->is_active && $saldo[$c->id]['status'] === 'di_bawah')->values();
+        $belumDiatur = $semuaAkun->filter(fn ($c) => $c->is_active && $saldo[$c->id]['status'] === 'belum_diatur')->values();
         return view('data-pencatatan.index', compact('customers', 'fobs', 'saldo', 'diBawahMinimum', 'belumDiatur', 'bolehAturMinimum', 'bolehUbahStatus', 'notifPenerima', 'notifAktif'));
     }
 
@@ -420,8 +422,8 @@ class DataPencatatanController extends Controller
     public function updateSaldoMinimum(Request $request, User $customer)
     {
         abort_unless(Auth::user()->isAdmin() || Auth::user()->isSuperAdmin() || Auth::user()->isKeuangan(), 403);
-        // Customer biasa: Rupiah; customer MMBTU: MMBTU (FOB tidak punya minimum saldo)
-        abort_unless($customer->isCustomer() || $customer->isMmbtu(), 404);
+        // Customer biasa & FOB: Rupiah; customer MMBTU: MMBTU
+        abort_unless($customer->isCustomer() || $customer->isMmbtu() || $customer->isFOB(), 404);
         $satuan = $customer->isMmbtu() ? 'MMBTU' : 'Rp';
 
         $data = $request->validate([
