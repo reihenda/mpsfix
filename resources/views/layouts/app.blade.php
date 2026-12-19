@@ -9,6 +9,7 @@
     <meta http-equiv="Expires" content="0">
     <meta name="base-url" content="{{ url('') }}">
     <title>@yield('title', 'Sistem Informasi Pencatatan')</title>
+    @include('partials.favicon')
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     {{-- @include('adminlte::page') --}}
@@ -202,7 +203,7 @@
         <aside class="main-sidebar sidebar-gradient elevation-4">
             {{-- Brand Logo --}}
             <a href="{{ url('/') }}" class="brand-link text-center">
-                <i class="fas fa-clipboard-check brand-image-icon"></i>
+                <img src="{{ asset('img/icons/mps-192.png') }}" alt="Logo MPS" class="brand-logo-mps">
                 <span class="brand-text font-weight-bold">Sistem Pencatatan</span>
             </a>
 

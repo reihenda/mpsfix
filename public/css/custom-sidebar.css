@@ -38,6 +38,21 @@
     animation: pulse 2s infinite;
 }
 
+/* Logo PT MPS di sidebar: lingkaran putih agar terlihat di atas gradien */
+.sidebar-gradient .brand-link .brand-logo-mps {
+    display: inline-block;
+    float: none;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 50%;
+    padding: 3px;
+    margin-right: 8px;
+    vertical-align: middle;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
 .sidebar-gradient .brand-text {
     color: white;
     letter-spacing: 0.5px;
