@@ -124,6 +124,10 @@ class GpsTripImporter
                         if ($lama->operator_gtm_id === null && $operatorId) {
                             $data['operator_gtm_id'] = $operatorId;
                         }
+                        // Trip yang sudah diberi driver atau divalidasi tidak diam-diam dikeluarkan dari hitungan
+                        if ($lama->dihitung && $lama->status === 'selesai' && ($lama->operator_gtm_id !== null || $lama->divalidasi)) {
+                            $data['dihitung'] = true;
+                        }
                         $lama->update($data + ['kunci_waktu_mulai' => $trip['waktu_mulai']]);
                         $stat['diperbarui']++;
                     }

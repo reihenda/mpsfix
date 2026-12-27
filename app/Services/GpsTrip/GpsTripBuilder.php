@@ -27,6 +27,12 @@ class GpsTripBuilder
     public const JARAK_MIN_KM = 1.0;
 
     /**
+     * Trip satu-segmen yang mulai dan berakhir di geofence yang SAMA (berputar lalu kembali) baru dianggap
+     * trip sungguhan bila sejauh ini (km). Trip lewat SPBG tidak kena karena punya lebih dari satu segmen.
+     */
+    public const JARAK_MIN_KEMBALI_KM = 10.0;
+
+    /**
      * @param array    $segmen    segmen satu kendaraan (format GpsTripParser)
      * @param callable $batasTrip fn(string $namaGeofence): bool — true bila geofence = customer/PT
      */
@@ -94,9 +100,9 @@ class GpsTripBuilder
 
         $mikro = $status === 'selesai'
             && count($segmen) === 1
-            && $jarak < self::JARAK_MIN_KM
             && $pertama['geofence_mulai'] !== ''
-            && $pertama['geofence_selesai'] !== '';
+            && $pertama['geofence_selesai'] !== ''
+            && $jarak < ($pertama['geofence_mulai'] === $pertama['geofence_selesai'] ? self::JARAK_MIN_KEMBALI_KM : self::JARAK_MIN_KM);
 
         // Trip yang lamanya < 5 menit = noise dari sistem GPS: tidak dihitung dan akan
         // muncul di panel noise untuk dihapus (admin bisa mempertahankannya).

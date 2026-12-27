@@ -248,13 +248,14 @@
                         <h3 class="card-title">
                             <i class="fas fa-broom mr-1"></i>
                             <strong class="mr-1">{{ $noise->count() }}</strong>trip noise terdeteksi
-                            <small class="header-sekunder ml-1">kurang dari 5 menit atau hanya bergeser di dalam area customer</small>
+                            <small class="header-sekunder ml-1">kurang dari 5 menit, hanya bergeser di area customer, atau kembali ke tempat yang sama</small>
                         </h3>
                     </div>
                     <div class="card-body p-0">
                         <div class="px-3 py-2 small border-bottom">
                             Trip sependek ini biasanya hanya pembacaan sistem GPS (mis. PT → PT yang sama selama beberapa detik),
-                            atau mobil yang cuma bergeser di dalam area customer (kurang dari 1 km, mulai dan berakhir di geofence).
+                            mobil yang cuma bergeser di dalam area customer (kurang dari 1 km), atau mobil yang berputar lalu kembali
+                            ke tempat yang sama tanpa singgah di mana pun (kurang dari 10 km).
                             Semua sudah <strong>dicentang untuk dihapus</strong>. Hilangkan centang pada trip yang ingin dipertahankan.
                             Trip yang tidak dicentang akan tetap menjadi trip biasa dan tidak ditanyakan lagi.
                         </div>
@@ -287,7 +288,11 @@
                                             <td class="text-right text-nowrap">{{ number_format($n->jarak_km, 1, ',', '.') }}</td>
                                             <td>
                                                 @if ($n->noise_mikro)
-                                                    <span class="badge badge-light border" title="Durasi 5 menit atau lebih, tapi hanya bergeser di dalam area customer (kurang dari 1 km)">dalam area customer</span>
+                                                    @if ((float) $n->jarak_km < \App\Services\GpsTrip\GpsTripBuilder::JARAK_MIN_KM)
+                                                        <span class="badge badge-light border" title="Durasi 5 menit atau lebih, tapi hanya bergeser di dalam area customer (kurang dari 1 km)">dalam area customer</span>
+                                                    @else
+                                                        <span class="badge badge-light border" title="Mulai dan berakhir di tempat yang sama tanpa singgah di mana pun (kurang dari 10 km)">kembali ke tempat sama</span>
+                                                    @endif
                                                 @endif
                                                 @if ($n->operator)
                                                     <span class="badge badge-info" title="Trip ini sudah diberi driver">driver: {{ $n->operator->nama }}</span>

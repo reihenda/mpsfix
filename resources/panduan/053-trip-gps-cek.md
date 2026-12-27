@@ -19,7 +19,7 @@ Klik **Sinkronkan periode ini**. Permintaan diproses di latar belakang. Waktu si
 ## Yang perlu dicek
 
 1. **Driver**: pilih driver di tiap trip, lalu klik **Set Driver**. Trip tanpa driver tidak masuk lembur siapa pun.
-2. **Trip noise**: trip di bawah 5 menit, atau kendaraan yang hanya bergeser di dalam area customer, dikumpulkan di panel noise. Centang lalu klik **Hapus yang dicentang**. Noise yang dihapus tidak muncul lagi walau file di-upload ulang.
+2. **Trip noise**: trip di bawah 5 menit, kendaraan yang hanya bergeser di dalam area customer, atau kendaraan yang berputar lalu kembali ke tempat yang sama tanpa singgah (di bawah 10 km), dikumpulkan di panel noise. Centang lalu klik **Hapus yang dicentang**. Noise yang dihapus tidak muncul lagi walau file di-upload ulang.
 3. **Berhenti lama di luar geofence**: kendaraan berhenti lama di tengah jalan. Jam kerja **hanya dipotong kalau ada bukti**. Buka **Bukti berhenti lama**, tambah foto (JPG/PNG/WEBP, maks. 5 foto, 8 MB/foto) dan catatan, lalu klik **Unggah & potong jam kerja**.
 4. **Edit trip**: klik edit untuk mengubah waktu mulai/selesai, geofence awal/akhir, atau mencentang **Hitung sebagai trip**.
 

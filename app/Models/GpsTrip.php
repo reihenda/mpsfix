@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\GpsTrip\GpsTripBuilder;
 use Illuminate\Database\Eloquent\Model;
 
 class GpsTrip extends Model
@@ -70,8 +71,8 @@ class GpsTrip extends Model
 
     /**
      * Trip noise yang belum ditinjau admin: durasi kurang dari 5 menit, ATAU trip mikro (satu segmen,
-     * kurang dari 1 km, mulai dan berakhir di geofence, otomatis tidak dihitung = mobil cuma bergeser
-     * di dalam area customer).
+     * mulai dan berakhir di geofence, otomatis tidak dihitung) yang kurang dari 1 km (mobil cuma bergeser
+     * di dalam area customer) atau kembali ke geofence yang sama dan kurang dari 10 km.
      */
     public function scopeNoise($query)
     {
@@ -83,7 +84,13 @@ class GpsTrip extends Model
                         $m->where('status', 'selesai')
                             ->where('dihitung', false)
                             ->where('jumlah_segmen', 1)
-                            ->where('jarak_km', '<', 1.0)
+                            ->where(function ($j) {
+                                $j->where('jarak_km', '<', GpsTripBuilder::JARAK_MIN_KM)
+                                    ->orWhere(function ($k) {
+                                        $k->whereColumn('geofence_mulai', 'geofence_selesai')
+                                            ->where('jarak_km', '<', GpsTripBuilder::JARAK_MIN_KEMBALI_KM);
+                                    });
+                            })
                             ->whereNotNull('geofence_mulai')
                             ->whereNotNull('geofence_selesai');
                     });
@@ -98,7 +105,7 @@ class GpsTrip extends Model
             ->whereRaw('TIMESTAMPDIFF(SECOND, waktu_mulai, waktu_selesai) < ?', [self::AMBANG_NOISE_DETIK]);
     }
 
-    /** Noise karena trip mikro (durasi 5 menit atau lebih, tapi hanya bergeser di dalam area customer). */
+    /** Noise karena trip mikro (durasi 5 menit atau lebih, tapi hanya bergeser di area customer atau kembali ke tempat yang sama). */
     public function getNoiseMikroAttribute(): bool
     {
         return ($this->durasi_trip_detik ?? 0) >= self::AMBANG_NOISE_DETIK;
