@@ -470,6 +470,25 @@
                 </div>
             </div>
 
+            {{-- Validasi semua trip yang tampil sekaligus --}}
+            @if ($calonValidasi->isNotEmpty())
+                <form id="form-validasi-semua" action="{{ route('gps-trip.validasi-semua') }}" method="POST" data-siap="{{ count($pilahValidasi['siap']) }}">
+                    @csrf
+                    <input type="hidden" name="ids" value="{{ $calonValidasi->pluck('id')->implode(',') }}">
+                    <div class="card">
+                        <div class="card-body py-2 d-flex flex-wrap align-items-center">
+                            <span class="mr-3 small">
+                                <strong>{{ count($pilahValidasi['siap']) }}</strong> trip siap divalidasi sesuai filter di atas.
+                                @if ($pilahValidasi['tahan'])
+                                    <span class="text-muted">Tidak ikut: {{ \App\Http\Controllers\GpsTripController::teksTahan($pilahValidasi['tahan']) }}.</span>
+                                @endif
+                            </span>
+                            <button type="submit" class="btn btn-success btn-sm ml-auto" title="Memvalidasi semua trip siap yang tampil dan langsung memasukkannya ke data lembur driver"><i class="fas fa-check-double mr-1"></i> Validasi semua ({{ count($pilahValidasi['siap']) }})</button>
+                        </div>
+                    </div>
+                </form>
+            @endif
+
             {{-- Aksi massal --}}
             <form id="form-aksi" action="{{ route('gps-trip.aksi') }}" method="POST">
                 @csrf
@@ -904,6 +923,17 @@
             hitungTerpilih();
         });
     });
+
+    var formSemua = document.getElementById('form-validasi-semua');
+    if (formSemua) {
+        // Driver yang baru diisi lewat pilihan di baris ikut divalidasi: syarat diperiksa ulang di server
+        formSemua.addEventListener('submit', function (e) {
+            if (!confirm('Validasi semua trip yang siap? Saat halaman ini dibuka ada ' + formSemua.dataset.siap + ' trip.\n\nTrip langsung masuk data lembur driver. Pastikan drivernya sudah benar.')) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        });
+    }
 
     var formAksi = document.getElementById('form-aksi');
     if (formAksi) {

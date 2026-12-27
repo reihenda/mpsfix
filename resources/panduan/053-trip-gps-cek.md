@@ -27,6 +27,8 @@ Klik **Sinkronkan periode ini**. Permintaan diproses di latar belakang. Waktu si
 
 Trip dari Cartrack harus **divalidasi** dulu sebelum masuk hitungan lembur. Klik validasi di trip yang sudah benar. **Batal validasi** mengembalikannya.
 
+Tombol **Validasi semua** memvalidasi semua trip yang tampil sekaligus, mengikuti filter **Periode**, **Kendaraan**, dan **Driver**. Yang tidak ikut: trip yang belum punya driver, belum selesai, masih di panel noise, atau punya **berhenti lama** yang belum diberi foto maupun ditandai tetap dihitung.
+
 ## Rekap per driver
 
 Tabel **Rekap per Driver** menampilkan hari kerja, jumlah trip, dan waktu jalan tiap driver untuk trip yang dihitung.

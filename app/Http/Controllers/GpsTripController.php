@@ -170,7 +170,12 @@ class GpsTripController extends Controller
         // Yang ditandai tetap dihitung ditaruh paling bawah
         usort($hentiLama, fn ($a, $b) => [$a['diabaikan'], $a['nopol'], $a['mulai']] <=> [$b['diabaikan'], $b['nopol'], $b['mulai']]);
 
+        // Tombol "Validasi semua": seluruh trip belum valid yang tampil (mengikuti filter)
+        $calonValidasi = $trips->where('dihitung', true)->where('divalidasi', false);
+        $pilahValidasi = $this->pilahValidasi($calonValidasi, $buktiSet, $abaikanSet);
+
         return view('gps-trip.index', compact(
+            'calonValidasi', 'pilahValidasi',
             'hentiLama', 'buktiSet', 'abaikanSet',
             'bulan', 'perKendaraan', 'nomorTrip', 'rekapDriver', 'ringkasan', 'daftarNopol',
             'operators', 'kunciTerdaftar', 'geofenceCustomer', 'tampil', 'driver', 'noise',
@@ -478,6 +483,73 @@ class GpsTripController extends Controller
         }
 
         return back()->with('success', $pesan);
+    }
+
+    /**
+     * Validasi semua trip yang tampil di halaman (mengikuti filter). Id dikirim halaman supaya trip yang baru masuk
+     * dari sinkron dan belum dilihat admin tidak ikut; syaratnya diperiksa ulang di sini dari data terbaru.
+     */
+    public function validasiSemua(Request $request)
+    {
+        // Satu teks "1,2,3", bukan array, agar tidak terpotong batas max_input_vars PHP
+        $validated = $request->validate(['ids' => ['required', 'string', 'regex:/^\d+(,\d+)*$/']]);
+
+        $trips = GpsTrip::whereIn('id', explode(',', $validated['ids']))
+            ->where('dihitung', true)
+            ->where('divalidasi', false)
+            ->get();
+        if ($trips->isEmpty()) {
+            return back()->with('success', 'Tidak ada trip yang perlu divalidasi.');
+        }
+
+        $awal = $trips->min('waktu_mulai')->copy()->subDay();
+        $akhir = $trips->max(fn ($t) => $t->waktu_selesai ?? $t->waktu_mulai)->copy()->addDay();
+        $pilah = $this->pilahValidasi($trips, GpsHentiBukti::himpunan($awal, $akhir), GpsHentiAbaikan::himpunan($awal, $akhir));
+
+        $pesan = $pilah['siap']
+            ? DB::transaction(fn () => $this->validasiMassal($pilah['siap'], true, $request->user()->id))
+            : 'Tidak ada trip yang divalidasi.';
+        if ($pilah['tahan']) {
+            $pesan .= ' Tidak ikut divalidasi: '.self::teksTahan($pilah['tahan']).'.';
+        }
+
+        return back()->with('success', $pesan);
+    }
+
+    /**
+     * Pisahkan trip yang aman divalidasi sekaligus dari yang harus dilihat admin dulu.
+     * Berhenti lama tanpa foto / tanda "tetap dihitung" ditahan karena seluruh waktu berhentinya akan jadi jam kerja.
+     *
+     * @return array{siap: int[], tahan: array<string, int>}
+     */
+    private function pilahValidasi($trips, array $bukti, array $abaikan): array
+    {
+        $noise = GpsTrip::noise()->whereIn('id', $trips->pluck('id'))->pluck('id')->flip();
+        $siap = [];
+        $tahan = [];
+
+        foreach ($trips as $trip) {
+            $alasan = match (true) {
+                $trip->status !== 'selesai' || !$trip->waktu_selesai => 'belum selesai',
+                $trip->operator_gtm_id === null => 'belum punya driver',
+                isset($noise[$trip->id]) => 'masih di panel noise',
+                collect($trip->hentiDenganBukti($bukti, $abaikan))->contains(fn ($h) => !$h['terbukti'] && !$h['diabaikan']) => 'berhenti lama belum ditangani',
+                default => null,
+            };
+            if ($alasan === null) {
+                $siap[] = $trip->id;
+            } else {
+                $tahan[$alasan] = ($tahan[$alasan] ?? 0) + 1;
+            }
+        }
+
+        return ['siap' => $siap, 'tahan' => $tahan];
+    }
+
+    /** "17 berhenti lama belum ditangani, 30 belum punya driver" */
+    public static function teksTahan(array $tahan): string
+    {
+        return implode(', ', array_map(fn ($alasan, $n) => "{$n} {$alasan}", array_keys($tahan), $tahan));
     }
 
     /**
