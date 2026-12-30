@@ -265,56 +265,22 @@
                                                 $hariKerja = 30; // Default 30 hari
                                                 $statusKerja = '30 hari (periode penuh)'; // Default status
                                                 
-                                                // Debug info
-                                                echo "<!-- DEBUG: Tanggal bergabung: " . $tanggalBergabung->format('Y-m-d') . " -->";
-                                                echo "<!-- DEBUG: Start date: " . $startDate->format('Y-m-d') . " -->";
-                                                echo "<!-- DEBUG: End date (data lembur): " . $endDate->format('Y-m-d') . " -->";
-                                                echo "<!-- DEBUG: End of month (gaji): " . $endOfMonth->format('Y-m-d') . " -->";
-                                                
-                                                // Jika tanggal bergabung ada di antara periode yang dipilih
-                                                if ($tanggalBergabung->gt($startDate) && $tanggalBergabung->lte($endOfMonth)) {
-                                                    echo "<!-- DEBUG: Masuk kondisi bergabung di tengah periode -->";
-                                                    
-                                                    // Hitung proporsi gaji berdasarkan jumlah hari aktif
-                                                    // FIXED: Total hari periode selalu 30 hari
-                                                    $totalHariPeriode = 30;
-                                                    
-                                                    // Gunakan tanggal bergabung sampai akhir bulan (bukan tanggal 25)
-                                                    $startKerja = \Carbon\Carbon::parse($tanggalBergabung->format('Y-m-d'));
-                                                    $endKerja = \Carbon\Carbon::parse($endOfMonth->format('Y-m-d'));
-                                                    
-                                                    // Hitung hari kerja: dari tanggal bergabung sampai akhir bulan
-                                                    $hariKerjaHitung = $startKerja->diffInDays($endKerja) + 1;
-                                                    
-                                                    echo "<!-- DEBUG: Hari kerja dihitung: " . $hariKerjaHitung . " -->";
-                                                    
-                                                    // Pastikan hasil adalah integer
-                                                    $hariKerja = (int) $hariKerjaHitung;
-                                                    
-                                                    // Proporsi gaji pokok berdasarkan jumlah hari aktif
-                                                    $gajiPokok = ($operatorGtm->gaji_pokok / $totalHariPeriode) * $hariKerja;
-                                                    $statusKerja = $hariKerja . ' hari';
-                                                    
-                                                    echo "<!-- DEBUG: Final hari kerja: " . $hariKerja . " -->";
-                                                    echo "<!-- DEBUG: Final status kerja: " . $statusKerja . " -->";
-                                                }
-                                                // Jika tanggal bergabung setelah akhir bulan, gaji pokok = 0
-                                                else if ($tanggalBergabung->gt($endOfMonth)) {
-                                                    echo "<!-- DEBUG: Masuk kondisi belum bergabung -->";
+                                                // Periode gaji = periode lembur (tgl 26 bulan lalu s/d tgl 25 bulan ini).
+                                                // Karyawan baru dihitung dari tanggal bergabung s/d tgl 25, maks 30 hari,
+                                                // supaya tidak ada hari yang terbayar di dua periode.
+                                                if ($tanggalBergabung->gt($endDate)) {
                                                     $gajiPokok = 0;
                                                     $hariKerja = 0;
                                                     $statusKerja = '0 hari (belum bergabung)';
+                                                } elseif ($tanggalBergabung->gt($startDate)) {
+                                                    $hariKerja = min(30, $tanggalBergabung->copy()->startOfDay()->diffInDays($endDate->copy()->startOfDay()) + 1);
+                                                    $hariKerja = (int) $hariKerja;
+                                                    $gajiPokok = ($operatorGtm->gaji_pokok / 30) * $hariKerja;
+                                                    $statusKerja = $hariKerja . ' hari';
                                                 }
-                                                // Jika tanggal bergabung sebelum periode, full period
-                                                else {
-                                                    echo "<!-- DEBUG: Masuk kondisi periode penuh -->";
-                                                    $hariKerja = 30; // Menggunakan standar 30 hari
-                                                    $statusKerja = '30 hari (periode penuh)';
-                                                }
-                                                
+
                                                 $totalPembayaran = $gajiPokok + $totalUpahLembur;
-                                                
-                                                echo "<!-- DEBUG: Total pembayaran: " . $totalPembayaran . " -->";
+
                                             @endphp
                                             Rp {{ number_format($totalPembayaran, 0, ',', '.') }}
                                         </span>
