@@ -249,7 +249,7 @@
                                     <span class="info-box-icon bg-primary"><i class="fas fa-calculator"></i></span>
                                     <div class="info-box-content">
                                         <span class="info-box-text">Total yang Harus Dibayarkan 
-                                            <a href="#" class="text-primary ml-1" data-toggle="tooltip" data-html="true" title="<b>Algoritma perhitungan:</b><br>1. Jika tanggal bergabung sebelum tanggal 26 bulan sebelumnya, maka gaji pokok penuh.<br>2. Jika tanggal bergabung di antara periode (26 bulan sebelumnya sampai akhir bulan yang dipilih), maka gaji pokok dihitung proporsional berdasarkan <b>30 hari standar</b> dari tanggal bergabung sampai akhir bulan.<br>3. Total Pembayaran = Gaji Pokok (disesuaikan) + Total Upah Lembur"><i class="fas fa-question-circle"></i></a>
+                                            <a href="#" class="text-primary ml-1 btn-rincian-pembayaran" title="Lihat rincian perhitungan"><i class="fas fa-info-circle"></i></a>
                                         </span>
                                         <span class="info-box-number">
                                             @php
@@ -281,6 +281,13 @@
 
                                                 $totalPembayaran = $gajiPokok + $totalUpahLembur;
 
+                                                // Data untuk modal rincian perhitungan
+                                                $rincianMulaiKerja = $tanggalBergabung->gt($startDate) ? $tanggalBergabung : $startDate;
+                                                $tarifLemburSekarang = \App\Models\KonfigurasiLembur::getTarifLembur();
+                                                $hariTercatat = $filteredRecords->count();
+                                                $hariAdaLembur = $filteredRecords->where('total_jam_lembur', '>', 0)->count();
+                                                $upahLemburTarifSekarang = ($totalJamLembur / 60) * $tarifLemburSekarang;
+
                                             @endphp
                                             Rp {{ number_format($totalPembayaran, 0, ',', '.') }}
                                         </span>
@@ -292,6 +299,9 @@
                                                 // Debug: pastikan $statusKerja adalah string yang benar
                                                 echo is_numeric($statusKerja) ? number_format($statusKerja, 0) . ' hari' : $statusKerja;
                                             @endphp
+                                            <a href="#" class="ml-1 btn-rincian-pembayaran">
+                                                <i class="fas fa-search-dollar"></i> lihat perhitungan
+                                            </a>
                                         </div>
                                     </div>
                                 </div>
@@ -496,6 +506,67 @@
             </div>
         </div>
     </div>
+
+{{-- Modal rincian perhitungan Total yang Harus Dibayarkan --}}
+@php $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.'); @endphp
+<div class="modal fade" id="modalRincianPembayaran" tabindex="-1" role="dialog" aria-labelledby="judulRincianPembayaran" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary">
+                <h5 class="modal-title" id="judulRincianPembayaran"><i class="fas fa-calculator mr-1"></i> Rincian Perhitungan</h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body rincian-pembayaran">
+                <p class="mb-1"><strong>{{ $operatorGtm->nama }}</strong></p>
+                <table class="table table-sm table-borderless mb-2">
+                    <tr><td class="text-muted">Periode</td><td>{{ $startDate->format('d M Y') }} s/d {{ $endDate->format('d M Y') }}</td></tr>
+                    <tr><td class="text-muted">Tanggal bergabung</td><td>{{ $tanggalBergabung->format('d M Y') }}</td></tr>
+                </table>
+
+                <h6 class="font-weight-bold border-bottom pb-1">A. Gaji Pokok</h6>
+                <table class="table table-sm table-borderless mb-3">
+                    @if ($hariKerja === 0)
+                        <tr><td colspan="2">Bergabung setelah periode berakhir ({{ $endDate->format('d M Y') }}), belum dibayar di periode ini.</td></tr>
+                    @elseif ($tanggalBergabung->gt($startDate))
+                        <tr><td class="text-muted">Hari kerja</td><td>{{ $rincianMulaiKerja->format('d M Y') }} s/d {{ $endDate->format('d M Y') }} = <strong>{{ $hariKerja }} hari</strong> <small class="text-muted">(maks 30)</small></td></tr>
+                        <tr><td class="text-muted">Perhitungan</td><td>{{ $rp($operatorGtm->gaji_pokok) }} &divide; 30 &times; {{ $hariKerja }}</td></tr>
+                    @else
+                        <tr><td class="text-muted">Hari kerja</td><td>Bergabung sebelum periode dimulai = <strong>30 hari (periode penuh)</strong></td></tr>
+                        <tr><td class="text-muted">Perhitungan</td><td>Gaji pokok penuh</td></tr>
+                    @endif
+                    <tr class="font-weight-bold"><td>Gaji pokok</td><td>{{ $rp($gajiPokok) }}</td></tr>
+                </table>
+
+                <h6 class="font-weight-bold border-bottom pb-1">B. Upah Lembur</h6>
+                <table class="table table-sm table-borderless mb-2">
+                    <tr><td class="text-muted">Hari tercatat</td><td>{{ $hariTercatat }} hari ({{ $hariAdaLembur }} hari ada lembur)</td></tr>
+                    <tr><td class="text-muted">Total jam lembur</td><td>{{ floor($totalJamLembur / 60) }} jam {{ $totalJamLembur % 60 }} menit</td></tr>
+                    <tr><td class="text-muted">Tarif sekarang</td><td>{{ $rp($tarifLemburSekarang) }} / jam</td></tr>
+                    <tr class="font-weight-bold"><td>Upah lembur</td><td>{{ $rp($totalUpahLembur) }}</td></tr>
+                </table>
+                <p class="small text-muted mb-1">Upah lembur = jumlah kolom upah per tanggal di tabel Data Lembur (jam di atas {{ $operatorGtm->jam_kerja ?? 8 }} jam kerja &times; tarif per jam).</p>
+                @if (abs($upahLemburTarifSekarang - $totalUpahLembur) > 1)
+                    <div class="alert alert-warning py-1 px-2 small mb-3">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        Jika dihitung ulang dengan tarif sekarang hasilnya {{ $rp($upahLemburTarifSekarang) }}
+                        (selisih {{ $rp(abs($upahLemburTarifSekarang - $totalUpahLembur)) }}). Ada data lembur yang tersimpan dengan tarif lama atau perlu dihitung ulang.
+                    </div>
+                @else
+                    <p class="small text-success mb-3"><i class="fas fa-check mr-1"></i> Cocok dengan total jam &times; tarif sekarang.</p>
+                @endif
+
+                <h6 class="font-weight-bold border-bottom pb-1">C. Total</h6>
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><td class="text-muted">Gaji pokok + upah lembur</td><td>{{ $rp($gajiPokok) }} + {{ $rp($totalUpahLembur) }}</td></tr>
+                    <tr class="font-weight-bold text-primary"><td>Total yang harus dibayarkan</td><td>{{ $rp($totalPembayaran) }}</td></tr>
+                </table>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @section('css')
@@ -610,6 +681,8 @@
         background-color: rgba(40, 167, 69, 0.1) !important;
     }
     
+    .rincian-pembayaran td:first-child { width: 42%; }
+
     /* Style untuk keterangan hari kerja */
     .info-box-content .text-xs {
         color: #6c757d;
@@ -631,6 +704,13 @@
 @section('js')
 <script>
     $(function() {
+        // Rincian perhitungan: dibuka lewat JS (layout memuat jQuery/Bootstrap dua kali,
+        // data-toggle="modal" akan membuka modal dua kali dan meninggalkan backdrop)
+        $(document).on('click', '.btn-rincian-pembayaran', function (e) {
+            e.preventDefault();
+            $('#modalRincianPembayaran').modal('show');
+        });
+
         // Inisialisasi tooltip
         $('[data-toggle="tooltip"]').tooltip({
             html: true,
